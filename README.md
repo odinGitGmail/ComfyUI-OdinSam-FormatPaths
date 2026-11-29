@@ -35,6 +35,21 @@
 - One template field per active output
 - Python `str.format` style templates, including specs like `{c:04d}`
 - **Fails fast** when a template references a missing or empty part
+- Optional **OdinSamKit**: link-chain inputs, dynamic outputs, `UpstreamTitle(a)` labels, collapsible sections
+
+## OdinSamKit compatibility
+
+**Business logic does not require KIT.** Without it the node still loads and formats paths (UI falls back to a crowded socket list).
+
+Dynamic UI (link-chain / `+/-` / template count / upstream-title labels / sections) is driven by an embedded DESCRIPTION config and needs:
+
+| Item | Requirement |
+|------|-------------|
+| **Minimum KIT version** | **OdinSamKit ≥ 0.2.8** |
+| Check | Browser console: `window.OdinSamKit.version` |
+| Relationship | **Weak / optional enhancement** — runs without KIT; full UI only with KIT |
+
+KIT older than `0.2.8` may lack section∩countSync, link-chain section collapse, and height-preserving resize. Please upgrade KIT.
 
 ## Example
 
