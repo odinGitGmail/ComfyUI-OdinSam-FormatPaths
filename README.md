@@ -2,7 +2,7 @@
   <h1>Format Paths</h1>
   <p>
     <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg"></a>
-    <a href="pyproject.toml"><img alt="Version" src="https://img.shields.io/badge/version-1.0.0-blue.svg"></a>
+    <a href="pyproject.toml"><img alt="Version" src="https://img.shields.io/badge/version-1.1.0-blue.svg"></a>
     <a href="https://github.com/comfyanonymous/ComfyUI"><img alt="ComfyUI" src="https://img.shields.io/badge/ComfyUI-Custom%20Node-00b894.svg"></a>
     <a href="https://www.python.org/"><img alt="Python" src="https://img.shields.io/badge/Python-%3E%3D3.9-3776AB.svg"></a>
     <a href="https://registry.comfy.org"><img alt="Registry" src="https://img.shields.io/badge/Registry-odinsam--format--paths-6c5ce7.svg"></a>
@@ -30,7 +30,7 @@
 
 ## Features
 
-- Up to **26** wire-only part inputs: `a`–`z` (strings, ints, etc. are stringified for formatting)
+- Part inputs grow like outputs: start with **`a` only**; connect `a` to reveal `b`, and so on up to `z`
 - Default **one** output; use **+ 输出** / **- 输出** to add or remove paths (max **16**)
 - One template field per active output
 - Python `str.format` style templates, including specs like `{c:04d}`

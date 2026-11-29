@@ -1,7 +1,7 @@
 [project]
 name = "odinsam-format-paths"
 description = "Multi-output path formatter for ComfyUI: wire parts a-z and build multiple directory prefixes from templates."
-version = "1.0.0"
+version = "1.1.0"
 license = { file = "LICENSE" }
 requires-python = ">=3.9"
 dependencies = []

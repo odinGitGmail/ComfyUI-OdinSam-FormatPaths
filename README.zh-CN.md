@@ -2,7 +2,7 @@
   <h1>Format Paths（多路径格式化）</h1>
   <p>
     <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg"></a>
-    <a href="pyproject.toml"><img alt="Version" src="https://img.shields.io/badge/version-1.0.0-blue.svg"></a>
+    <a href="pyproject.toml"><img alt="Version" src="https://img.shields.io/badge/version-1.1.0-blue.svg"></a>
     <a href="https://github.com/comfyanonymous/ComfyUI"><img alt="ComfyUI" src="https://img.shields.io/badge/ComfyUI-Custom%20Node-00b894.svg"></a>
     <a href="https://www.python.org/"><img alt="Python" src="https://img.shields.io/badge/Python-%3E%3D3.9-3776AB.svg"></a>
     <a href="https://registry.comfy.org"><img alt="Registry" src="https://img.shields.io/badge/Registry-odinsam--format--paths-6c5ce7.svg"></a>
@@ -30,7 +30,7 @@
 
 ## 功能
 
-- 最多 **26** 个仅接线零件口：`a`–`z`（字符串、整数等都会参与格式化）
+- 零件口与输出口类似：默认只有 **`a`**；接上 `a` 后出现 `b`，依次到 `z`
 - 默认 **1** 路输出；用 **+ 输出** / **- 输出** 增减（最多 **16** 路）
 - 每一路对应一个模板输入框
 - 支持 Python `str.format` 写法，例如 `{c:04d}`
