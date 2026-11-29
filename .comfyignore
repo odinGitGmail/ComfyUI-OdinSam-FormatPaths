@@ -1,0 +1,7 @@
+﻿.git/
+.github/
+*.psd
+.vscode/
+.idea/
+__pycache__/
+*.pyc
