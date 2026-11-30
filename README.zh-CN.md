@@ -22,8 +22,8 @@
   </p>
   <p>
     <b>节点：</b> <code>FormatPaths</code> /
-    多路径格式化 / Format Paths<br>
-    <b>分类：</b> <code>text</code> ·
+    多路径格式化 (OdinSam) / Format Paths<br>
+    <b>分类：</b> <code>OdinSam/FormatPaths</code> ·
     <b>Registry：</b> <code>odinsam-format-paths</code>
   </p>
 </div>
@@ -96,7 +96,7 @@ git clone https://github.com/odinsam/ComfyUI-FormatPaths.git FormatPaths
 
 ## 使用
 
-1. 添加节点：搜索 **多路径格式化** 或 **Format Paths**
+1. 添加节点：搜索 **多路径格式化 (OdinSam)** 或 **Format Paths**（分类 `OdinSam/FormatPaths`）
 2. 将目录零件接到 `a`、`b`、`c`…（总目录、日期、批次号、景别等）
 3. 在「模板 1」填写，例如 `{a}/{d}/{b}`
 4. 需要第二路时点 **+ 输出**，填写「模板 2」，例如 `{a}/{d}/{c}`

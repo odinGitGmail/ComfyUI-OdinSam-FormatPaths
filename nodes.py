@@ -127,7 +127,7 @@ class FormatPaths:
     RETURN_TYPES = ("STRING",) * MAX_PATHS
     RETURN_NAMES = tuple(f"path_{i}" for i in range(1, MAX_PATHS + 1))
     FUNCTION = "format_paths"
-    CATEGORY = "text"
+    CATEGORY = "OdinSam/FormatPaths"
     DESCRIPTION = _embed_kit_description(_DESC_TEXT, _KIT_CONFIG)
 
     @classmethod
@@ -215,5 +215,5 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "FormatPaths": "多路径格式化",
+    "FormatPaths": "多路径格式化 (OdinSam)",
 }

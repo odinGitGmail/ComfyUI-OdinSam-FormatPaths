@@ -22,8 +22,8 @@
   </p>
   <p>
     <b>Node:</b> <code>FormatPaths</code> /
-    Format Paths / 多路径格式化<br>
-    <b>Category:</b> <code>text</code> ·
+    Format Paths / 多路径格式化 (OdinSam)<br>
+    <b>Category:</b> <code>OdinSam/FormatPaths</code> ·
     <b>Registry:</b> <code>odinsam-format-paths</code>
   </p>
 </div>
@@ -96,7 +96,7 @@ Restart ComfyUI / Comfy Desktop.
 
 ## Usage
 
-1. Add the node: search **Format Paths** or **多路径格式化**
+1. Add the node: search **Format Paths** or **多路径格式化 (OdinSam)** (category `OdinSam/FormatPaths`)
 2. Wire directory parts into `a`, `b`, `c`, … (project name, date, batch id, shot type, …)
 3. Set **template 1**, e.g. `{a}/{d}/{b}`
 4. Click **+ 输出** for another path; set **template 2**, e.g. `{a}/{d}/{c}`
