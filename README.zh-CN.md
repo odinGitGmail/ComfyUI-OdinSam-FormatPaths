@@ -26,6 +26,13 @@
     <b>分类：</b> <code>OdinSam/FormatPaths</code> ·
     <b>Registry：</b> <code>odinsam-format-paths</code>
   </p>
+  <p>
+    <img
+      alt="多路径格式化 (OdinSam) 节点外观"
+      src="docs/images/format-paths-node.png"
+      width="420"
+    />
+  </p>
 </div>
 
 ## 功能

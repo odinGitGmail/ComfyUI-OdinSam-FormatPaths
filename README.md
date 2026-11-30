@@ -26,6 +26,13 @@
     <b>Category:</b> <code>OdinSam/FormatPaths</code> ·
     <b>Registry:</b> <code>odinsam-format-paths</code>
   </p>
+  <p>
+    <img
+      alt="Format Paths (OdinSam) node"
+      src="docs/images/format-paths-node.png"
+      width="420"
+    />
+  </p>
 </div>
 
 ## Features
