@@ -1,0 +1,19 @@
+---
+description: FormatPaths 改完必须同步到 ComfyUI Desktop
+alwaysApply: true
+---
+
+# FormatPaths → Desktop 同步
+
+每次修改本仓库文件并落地后，**必须立刻**同步到 Desktop 运行目录，无需用户再次提醒。
+
+| 角色 | 路径 |
+|------|------|
+| 开发仓 | `D:\gitee\Comfyui_CustomNodes\FormatPaths` |
+| Desktop | `D:\Comfy-Desktop\ComfyUI-Installs\ComfyUI\ComfyUI\custom_nodes\ComfyUI-OdinSam-FormatPaths` |
+
+## 做法
+
+- 用 `Copy-Item -Force` 把**本次改动的文件**拷到 Desktop 相同相对路径
+- 常见：`nodes.py`、`web/format_paths.js`、`__init__.py` 等
+- 回复末尾用一句话确认：已同步到 Desktop
