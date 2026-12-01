@@ -5,16 +5,19 @@ from __future__ import annotations
 import json
 import re
 import string
+import time
 from typing import Any
 
 
-# 匹配 {a} 或带格式说明的 {c:04d}
-_PLACEHOLDER_RE = re.compile(r"\{([a-z])(?:![^:]*)?(?::[^}]*)?\}")
+# 仅匹配纯占位 {a}…{z}，不支持 {c:05} 等自造/格式说明
+_PLACEHOLDER_RE = re.compile(r"\{([a-z])\}")
+# ComfyUI 保存图像同款：%date:yyyyMMdd%
+_DATE_TOKEN_RE = re.compile(r"%date:([^%]+)%", re.IGNORECASE)
 
 MAX_PATHS = 16
 _PART_NAMES = list(string.ascii_lowercase)
 
-# OdinSamKit ≥0.2.8：链式口 / count 同步 / +/- / 上游 title / 分区∩count（可选增强）
+# OdinSamKit ≥0.2.8：链式口 / count 同步 / +/- / 上游 title（无分区标题）
 _KIT_CONFIG: dict[str, Any] = {
     "version": 1,
     "labels": {},
@@ -42,7 +45,7 @@ _KIT_CONFIG: dict[str, Any] = {
             "widgets": {
                 "prefix": "template_",
                 "start": 1,
-                "labelPrefix": "模板 ",
+                "labelPrefix": "",
             },
         }
     ],
@@ -56,32 +59,15 @@ _KIT_CONFIG: dict[str, Any] = {
             "hideWatch": True,
         }
     ],
-    "sections": [
-        {
-            "id": "parts",
-            "title": "零件",
-            # 无 widgets：KIT≥0.2.8 将标题插到控件区顶部；折叠时对链式口 remove/hide
-            "widgets": [],
-            "inputs": list(_PART_NAMES),
-            "defaultCollapsed": False,
-        },
-        {
-            "id": "templates",
-            "title": "模板",
-            # path_count 由 hideWatch 隐藏，勿放入分区；显隐 = 分区展开 ∧ count 允许
-            "widgets": [f"template_{i}" for i in range(1, MAX_PATHS + 1)]
-            + ["+ 输出", "- 输出"],
-            "inputs": [],
-            "defaultCollapsed": False,
-        },
-    ],
+    "sections": [],
     "visibility": [],
 }
 
 _DESC_TEXT = (
-    "多路径格式化：接线零件 a–z，为每路输出填写模板（如 {a}/{d}/{b}）。"
+    "多路径格式化：接线零件 a–z，为每路输出填写模板（如 {a}/{b}）。"
+    "支持 ComfyUI 日期占位 %date:yyyyMMdd%。"
     "模板引用未接线或空值的零件时会报错停跑。"
-    "可选安装 OdinSamKit（≥0.2.8）以获得链式输入、动态输出与分区折叠。"
+    "可选安装 OdinSamKit（≥0.2.8）以获得链式输入与动态输出。"
 )
 
 
@@ -95,6 +81,37 @@ def _embed_kit_description(description: str, config: dict[str, Any]) -> str:
         begin, end = "@@ODINSAM_KIT@@", "@@/ODINSAM_KIT@@"
         payload = json.dumps(config, ensure_ascii=False, separators=(",", ":"))
         return f"{(description or '').rstrip()}\n\n{begin}\n{payload}\n{end}"
+
+
+def _apply_date_format(fmt: str, now: time.struct_time) -> str:
+    """按 ComfyUI %date:FORMAT% 规范展开（yyyy/MM/dd/hh/mm/ss 等）。"""
+    mapping = (
+        ("yyyy", f"{now.tm_year:04d}"),
+        ("yy", f"{now.tm_year % 100:02d}"),
+        ("MM", f"{now.tm_mon:02d}"),
+        ("M", str(now.tm_mon)),
+        ("dd", f"{now.tm_mday:02d}"),
+        ("d", str(now.tm_mday)),
+        ("hh", f"{now.tm_hour:02d}"),
+        ("h", str(now.tm_hour)),
+        ("mm", f"{now.tm_min:02d}"),
+        ("m", str(now.tm_min)),
+        ("ss", f"{now.tm_sec:02d}"),
+        ("s", str(now.tm_sec)),
+    )
+    out = fmt
+    for token, value in mapping:
+        out = out.replace(token, value)
+    return out
+
+
+def _expand_date_tokens(text: str) -> str:
+    now = time.localtime()
+
+    def _repl(match: re.Match[str]) -> str:
+        return _apply_date_format(match.group(1), now)
+
+    return _DATE_TOKEN_RE.sub(_repl, text)
 
 
 class FormatPaths:
@@ -132,7 +149,7 @@ class FormatPaths:
 
     @classmethod
     def _collect_parts(cls, kwargs: dict[str, Any]) -> dict[str, Any]:
-        """保留原始类型，便于 {c:04d} 等格式说明；空值仍按文本判断。"""
+        """零件原值原样保留，仅用于拼路径。"""
         parts: dict[str, Any] = {}
         for name in _PART_NAMES:
             if name not in kwargs:
@@ -167,10 +184,12 @@ class FormatPaths:
         if not template:
             raise ValueError(f"FormatPaths: path_{path_index} 的模板为空，请填写后再运行。")
 
-        keys = cls._keys_in_template(template)
+        # 先展开日期，再替换零件；零件值本身不修改
+        text = _expand_date_tokens(template)
+
+        keys = cls._keys_in_template(text)
         if not keys:
-            # 允许纯字面量路径
-            return template
+            return text
 
         missing = [k for k in keys if k not in parts]
         if missing:
@@ -186,12 +205,11 @@ class FormatPaths:
                 + ", ".join(f"{{{k}}}" for k in empty)
             )
 
-        try:
-            return template.format(**{k: parts[k] for k in keys})
-        except (KeyError, ValueError, IndexError) as exc:
-            raise ValueError(
-                f"FormatPaths: path_{path_index} 模板格式化失败: {template!r} ({exc})"
-            ) from exc
+        def _repl(match: re.Match[str]) -> str:
+            key = match.group(1)
+            return str(parts[key])
+
+        return _PLACEHOLDER_RE.sub(_repl, text)
 
     def format_paths(self, path_count: int, **kwargs):
         count = int(path_count)
