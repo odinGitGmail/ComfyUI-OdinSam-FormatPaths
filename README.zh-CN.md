@@ -1,8 +1,8 @@
 <div align="center">
-  <h1>Format Paths（多路径格式化）</h1>
+  <h1>OdinSam FormatPaths（多路径格式化）</h1>
   <p>
     <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg"></a>
-    <a href="pyproject.toml"><img alt="Version" src="https://img.shields.io/badge/version-1.2.0-blue.svg"></a>
+    <a href="pyproject.toml"><img alt="Version" src="https://img.shields.io/badge/version-1.2.1-blue.svg"></a>
     <a href="https://github.com/comfyanonymous/ComfyUI"><img alt="ComfyUI" src="https://img.shields.io/badge/ComfyUI-Custom%20Node-00b894.svg"></a>
     <a href="https://www.python.org/"><img alt="Python" src="https://img.shields.io/badge/Python-%3E%3D3.9-3776AB.svg"></a>
     <a href="https://registry.comfy.org"><img alt="Registry" src="https://img.shields.io/badge/Registry-odinsam--format--paths-6c5ce7.svg"></a>

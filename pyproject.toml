@@ -1,7 +1,7 @@
 [project]
 name = "odinsam-format-paths"
 description = "Multi-output path formatter for ComfyUI: wire parts a-z and build multiple directory prefixes from templates."
-version = "1.2.0"
+version = "1.2.1"
 license = { file = "LICENSE" }
 requires-python = ">=3.9"
 dependencies = []
@@ -10,10 +10,10 @@ classifiers = [
 ]
 
 [project.urls]
-Repository = "https://github.com/odinsam/ComfyUI-FormatPaths"
-"Bug Tracker" = "https://github.com/odinsam/ComfyUI-FormatPaths/issues"
+Repository = "https://github.com/odinGitGmail/ComfyUI-OdinSam-FormatPaths"
+"Bug Tracker" = "https://github.com/odinGitGmail/ComfyUI-OdinSam-FormatPaths/issues"
 
 [tool.comfy]
 PublisherId = "odinsam-cn"
-DisplayName = "Format Paths"
+DisplayName = "OdinSam FormatPaths"
 includes = []
