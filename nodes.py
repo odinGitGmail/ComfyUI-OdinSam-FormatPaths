@@ -9,8 +9,8 @@ import time
 from typing import Any
 
 
-# 仅匹配纯占位 {a}…{z}，不支持 {c:05} 等自造/格式说明
-_PLACEHOLDER_RE = re.compile(r"\{([a-z])\}")
+# 纯占位：{seed} 与 {a}…{z}（不支持 {c:05} 等格式说明）
+_PLACEHOLDER_RE = re.compile(r"\{(seed|[a-z])\}")
 # ComfyUI 保存图像同款：%date:yyyyMMdd%
 _DATE_TOKEN_RE = re.compile(r"%date:([^%]+)%", re.IGNORECASE)
 
@@ -20,7 +20,9 @@ _PART_NAMES = list(string.ascii_lowercase)
 # OdinSamKit ≥0.2.8：链式口 / count 同步 / +/- / 上游 title（无分区标题）
 _KIT_CONFIG: dict[str, Any] = {
     "version": 1,
-    "labels": {},
+    "labels": {
+        "seed": "种子",
+    },
     "linkChains": [
         {
             "side": "input",
@@ -45,7 +47,7 @@ _KIT_CONFIG: dict[str, Any] = {
             "widgets": {
                 "prefix": "template_",
                 "start": 1,
-                "labelPrefix": "",
+                "labelPrefix": "输出",
             },
         }
     ],
@@ -64,8 +66,9 @@ _KIT_CONFIG: dict[str, Any] = {
 }
 
 _DESC_TEXT = (
-    "多路径格式化：接线零件 a–z，为每路输出填写模板（如 {a}/{b}）。"
+    "多路径格式化：自带种子 seed（INT，默认 0），可与零件 a–z 写入模板（如 {seed}/{a}）。"
     "支持 ComfyUI 日期占位 %date:yyyyMMdd%。"
+    "需要正则替换时，请将输出接到官方节点 Replace Text (Regex)（标准 re.sub）。"
     "模板引用未接线或空值的零件时会报错停跑。"
     "可选安装 OdinSamKit（≥0.2.8）以获得链式输入与动态输出。"
 )
@@ -123,19 +126,46 @@ class FormatPaths:
         for name in _PART_NAMES:
             # forceInput：只接受接线；未接线则不进入 kwargs
             optional[name] = ("*", {"forceInput": True})
+        _template_tooltip = (
+            "输出路径模板。"
+            "零件：{a}–{z}（需接线）；种子：{seed}。"
+            "日期（与保存图像一致）：%date:yyyyMMdd%、%date:yyyy-MM-dd% 等。"
+            "示例：{seed}/%date:yyyyMMdd%/{a}。"
+            "正则请接官方节点 Replace Text (Regex)，勿写在本框内。"
+        )
         for i in range(1, MAX_PATHS + 1):
             optional[f"template_{i}"] = (
                 "STRING",
                 {
                     "default": "{a}" if i == 1 else "",
                     "multiline": False,
+                    "tooltip": _template_tooltip,
                 },
             )
         return {
             "required": {
+                "seed": (
+                    "INT",
+                    {
+                        "default": 0,
+                        "min": 0,
+                        "max": 0xFFFFFFFFFFFFFFFF,
+                        "step": 1,
+                        "tooltip": (
+                            "种子数值，默认 0（固定）。"
+                            "在模板中用 {seed} 引用；可手填或接线。"
+                        ),
+                    },
+                ),
                 "path_count": (
                     "INT",
-                    {"default": 1, "min": 1, "max": MAX_PATHS, "step": 1},
+                    {
+                        "default": 1,
+                        "min": 1,
+                        "max": MAX_PATHS,
+                        "step": 1,
+                        "tooltip": "输出路径路数；也可用 + 输出 / - 输出 增减。",
+                    },
                 ),
             },
             "optional": optional,
@@ -211,10 +241,12 @@ class FormatPaths:
 
         return _PLACEHOLDER_RE.sub(_repl, text)
 
-    def format_paths(self, path_count: int, **kwargs):
+    def format_paths(self, seed: int, path_count: int, **kwargs):
         count = int(path_count)
         count = max(1, min(MAX_PATHS, count))
         parts = self._collect_parts(kwargs)
+        # seed 控件原值不改写，仅注入模板占位 {seed}
+        parts["seed"] = int(seed)
 
         results: list[str] = []
         for i in range(1, MAX_PATHS + 1):
