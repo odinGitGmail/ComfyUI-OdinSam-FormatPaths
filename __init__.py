@@ -2,8 +2,8 @@
 
 from .nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS
 
-# 动态 UI 由 OdinSamKit 读取 DESCRIPTION 配置；本包不再提供前端扩展
-# WEB_DIRECTORY 保留空壳目录，便于以后若需少量自有 JS 再启用
+# 动态口 / +/- / 模板显隐：web/format_paths.js
+# OdinSamKit 仅可选（DESCRIPTION 内 labels）
 WEB_DIRECTORY = "./web"
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]

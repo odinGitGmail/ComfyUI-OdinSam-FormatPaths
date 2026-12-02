@@ -11,66 +11,29 @@ from typing import Any
 
 # 纯占位：{seed} 与 {a}…{z}（不支持 {c:05} 等格式说明）
 _PLACEHOLDER_RE = re.compile(r"\{(seed|[a-z])\}")
-# ComfyUI 保存图像同款：%date:yyyyMMdd%
-_DATE_TOKEN_RE = re.compile(r"%date:([^%]+)%", re.IGNORECASE)
+# ComfyUI 保存图像同款：%date:yyyyMMdd%；%date% 为其简写
+_DATE_TOKEN_RE = re.compile(r"%date(?::([^%]*))?%", re.IGNORECASE)
 
 MAX_PATHS = 16
 _PART_NAMES = list(string.ascii_lowercase)
 
-# OdinSamKit ≥0.2.8：链式口 / count 同步 / +/- / 上游 title（无分区标题）
+# KIT 仅可选标签；链式口 / 路数增减由本包 web/format_paths.js 自管（避免与 KIT 抢控制）
 _KIT_CONFIG: dict[str, Any] = {
     "version": 1,
     "labels": {
         "seed": "种子",
     },
-    "linkChains": [
-        {
-            "side": "input",
-            "letters": "a-z",
-            "type": "*",
-            "min": 1,
-            "labelFrom": "upstreamTitle",
-            "labelFormat": "{title}({name})",
-        }
-    ],
-    "countSync": [
-        {
-            "watch": "path_count",
-            "min": 1,
-            "max": MAX_PATHS,
-            "outputs": {
-                "prefix": "path_",
-                "type": "STRING",
-                "start": 1,
-                "labelPrefix": "path_",
-            },
-            "widgets": {
-                "prefix": "template_",
-                "start": 1,
-                "labelPrefix": "输出",
-            },
-        }
-    ],
-    "countButtons": [
-        {
-            "watch": "path_count",
-            "plusName": "+ 输出",
-            "minusName": "- 输出",
-            "plusLabel": "+ 输出",
-            "minusLabel": "- 输出",
-            "hideWatch": True,
-        }
-    ],
     "sections": [],
     "visibility": [],
 }
 
 _DESC_TEXT = (
     "多路径格式化：自带种子 seed（INT，默认 0），可与零件 a–z 写入模板（如 {seed}/{a}）。"
-    "支持 ComfyUI 日期占位 %date:yyyyMMdd%。"
+    "支持 ComfyUI 日期占位 %date:yyyyMMdd%，%date% 为其简写。"
+    "动态零件口与多路输出由本包前端处理：默认只显示 a 与 path_1。"
     "需要正则替换时，请将输出接到官方节点 Replace Text (Regex)（标准 re.sub）。"
     "模板引用未接线或空值的零件时会报错停跑。"
-    "可选安装 OdinSamKit（≥0.2.8）以获得链式输入与动态输出。"
+    "可选安装 OdinSamKit 以获得种子等中文标签。"
 )
 
 
@@ -112,7 +75,9 @@ def _expand_date_tokens(text: str) -> str:
     now = time.localtime()
 
     def _repl(match: re.Match[str]) -> str:
-        return _apply_date_format(match.group(1), now)
+        # %date% 是 %date:yyyyMMdd% 的简写
+        fmt = match.group(1) or "yyyyMMdd"
+        return _apply_date_format(fmt, now)
 
     return _DATE_TOKEN_RE.sub(_repl, text)
 
@@ -129,8 +94,9 @@ class FormatPaths:
         _template_tooltip = (
             "输出路径模板。"
             "零件：{a}–{z}（需接线）；种子：{seed}。"
-            "日期（与保存图像一致）：%date:yyyyMMdd%、%date:yyyy-MM-dd% 等。"
-            "示例：{seed}/%date:yyyyMMdd%/{a}。"
+            "日期（与保存图像一致）：%date:yyyyMMdd%、%date:yyyy-MM-dd% 等；"
+            "%date% 为 %date:yyyyMMdd% 的简写。"
+            "示例：{seed}/%date%/{a}。"
             "正则请接官方节点 Replace Text (Regex)，勿写在本框内。"
         )
         for i in range(1, MAX_PATHS + 1):
