@@ -29,6 +29,7 @@ _KIT_CONFIG: dict[str, Any] = {
 
 _DESC_TEXT = (
     "多路径格式化：自带种子 seed（INT，默认 0），可与零件 a–z 写入模板（如 {seed}/{a}）。"
+    "第一路输出为种子（INT，与输入相同），其后才是 path_1…。"
     "支持 ComfyUI 日期占位 %date:yyyyMMdd%，%date% 为其简写。"
     "动态零件口与多路输出由本包前端处理：默认只显示 a 与 path_1。"
     "需要正则替换时，请将输出接到官方节点 Replace Text (Regex)（标准 re.sub）。"
@@ -137,8 +138,8 @@ class FormatPaths:
             "optional": optional,
         }
 
-    RETURN_TYPES = ("STRING",) * MAX_PATHS
-    RETURN_NAMES = tuple(f"path_{i}" for i in range(1, MAX_PATHS + 1))
+    RETURN_TYPES = ("INT",) + ("STRING",) * MAX_PATHS
+    RETURN_NAMES = ("seed",) + tuple(f"path_{i}" for i in range(1, MAX_PATHS + 1))
     FUNCTION = "format_paths"
     CATEGORY = "OdinSam/FormatPaths"
     DESCRIPTION = _embed_kit_description(_DESC_TEXT, _KIT_CONFIG)
@@ -223,7 +224,7 @@ class FormatPaths:
                 results.append(self._format_one(str(template), parts, i))
             else:
                 results.append("")
-        return tuple(results)
+        return (int(seed),) + tuple(results)
 
 
 NODE_CLASS_MAPPINGS = {

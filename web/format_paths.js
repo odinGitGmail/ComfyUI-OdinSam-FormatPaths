@@ -1,7 +1,8 @@
 /**
  * FormatPaths 动态 I/O（本包自管，不依赖 KIT 的 linkChains/countSync）：
  * - 零件口 a–z：默认只留 a；接上后出现下一个（真实 add/remove）
- * - 输出 path_1…N + 模板控件：由 path_count / +/- 同步
+ * - 输出：种子固定第一位；path_1…N + 模板控件由 path_count / +/- 同步
+ * - +/- 输出：同一行各占一半（本包 DOM，不交给 KIT 路数按钮）
  * - 可选：若装了 OdinSamKit，仍可用其 labels（种子显示名等）
  */
 import { app } from "../../scripts/app.js";
@@ -162,6 +163,128 @@ function applyPartLabels(node) {
     }
 }
 
+function getGraphLink(id) {
+    const links = app.graph?.links;
+    if (!links || id == null) return null;
+    if (typeof links.get === "function") {
+        return links.get(id) ?? links.get(String(id)) ?? links.get(Number(id)) ?? null;
+    }
+    return links[id] ?? links[String(id)] ?? null;
+}
+
+function sameNodeId(a, b) {
+    return a === b || Number(a) === Number(b);
+}
+
+/** 按当前 outputs 数组下标，把连线的 origin_slot 对齐回去。 */
+function reindexOutputLinks(node) {
+    (node.outputs || []).forEach((out, index) => {
+        if (!out) return;
+        try {
+            out.slot_index = index;
+        } catch (_) {
+            /* ignore */
+        }
+        const ids = Array.isArray(out.links) ? out.links : [];
+        for (const id of ids) {
+            const link = getGraphLink(id);
+            if (!link) continue;
+            if (Array.isArray(link)) {
+                if (sameNodeId(link[1], node.id)) link[2] = index;
+            } else if (sameNodeId(link.origin_id, node.id)) {
+                link.origin_slot = index;
+            }
+        }
+    });
+}
+
+/** 种子输出口永远在第 0 位，增减 path 时不删。 */
+function ensureSeedOutputFirst(node) {
+    if (!node.outputs) node.outputs = [];
+    let idx = findOutputIndex(node, "seed");
+    if (idx < 0) {
+        try {
+            node.addOutput("seed", "INT");
+        } catch (err) {
+            console.warn("[FormatPaths] addOutput seed failed", err);
+        }
+        idx = findOutputIndex(node, "seed");
+    }
+    if (idx > 0) {
+        const [slot] = node.outputs.splice(idx, 1);
+        node.outputs.unshift(slot);
+        reindexOutputLinks(node);
+    }
+    const out = node.outputs[0];
+    if (!out || out.name !== "seed") return;
+    out.name = "seed";
+    out.type = "INT";
+    out.label = "种子";
+    try {
+        out.localized_name = "种子";
+    } catch (_) {
+        /* ignore */
+    }
+    out.hidden = false;
+}
+
+/**
+ * 旧工作流没有种子口时，Comfy 会按槽位下标把 path_1 的线套到新的第 0 口。
+ * 这里按保存时的输出名字把线绑回去。
+ */
+function rebindOutputLinksByName(node, info) {
+    const saved = Array.isArray(info?.outputs) ? info.outputs : null;
+    const nameByOldSlot = [];
+    const linkToName = new Map();
+    if (saved) {
+        saved.forEach((out, index) => {
+            const name = out?.name;
+            if (!name) return;
+            nameByOldSlot[index] = name;
+            const ids = out?.links;
+            if (!Array.isArray(ids)) return;
+            for (const id of ids) linkToName.set(Number(id), name);
+        });
+    }
+
+    // 先按保存时的槽位记下线，再移动种子口，避免移动过程改写 origin_slot。
+    const links = app.graph?.links;
+    const visit = (id, link) => {
+        if (!link || linkToName.has(Number(id))) return;
+        const originId = Array.isArray(link) ? link[1] : link.origin_id;
+        if (!sameNodeId(originId, node.id)) return;
+        const oldSlot = Array.isArray(link) ? link[2] : link.origin_slot;
+        const name = nameByOldSlot[oldSlot];
+        if (name) linkToName.set(Number(id), name);
+    };
+    if (links && typeof links.get === "function" && typeof links.forEach === "function") {
+        links.forEach((link, id) => visit(id, link));
+    } else if (links && typeof links === "object") {
+        for (const id of Object.keys(links)) visit(id, links[id]);
+    }
+
+    ensureSeedOutputFirst(node);
+    if (!saved || !saved.length) return;
+
+    for (const out of node.outputs || []) out.links = [];
+    for (const [id, name] of linkToName) {
+        const idx = findOutputIndex(node, name);
+        if (idx < 0) continue;
+        const out = node.outputs[idx];
+        out.links.push(id);
+        const link = getGraphLink(id);
+        if (!link) continue;
+        if (Array.isArray(link)) {
+            if (sameNodeId(link[1], node.id)) link[2] = idx;
+        } else if (sameNodeId(link.origin_id, node.id)) {
+            link.origin_slot = idx;
+        }
+    }
+    for (const out of node.outputs || []) {
+        if (!out.links || out.links.length === 0) out.links = null;
+    }
+}
+
 function readPathCount(node) {
     const w = findWidget(node, "path_count");
     let target = parseInt(w?.value, 10);
@@ -172,6 +295,7 @@ function readPathCount(node) {
 }
 
 function syncOutputsAndTemplates(node) {
+    ensureSeedOutputFirst(node);
     let target = readPathCount(node);
 
     // 已接线的更高编号输出会抬高 count
@@ -279,31 +403,223 @@ function scheduleRefresh(node) {
     );
 }
 
-function ensureControlButtons(node) {
-    if ((node.widgets || []).some((w) => w.name === "+ 输出")) return;
+function addPathOutput(node) {
+    const w = findWidget(node, "path_count");
+    if (!w) return;
+    w.value = Math.min(MAX_PATHS, (parseInt(w.value, 10) || 1) + 1);
+    refreshNodeLayout(node);
+}
 
-    node.addWidget("button", "+ 输出", null, () => {
-        const w = findWidget(node, "path_count");
-        if (!w) return;
-        w.value = Math.min(MAX_PATHS, (parseInt(w.value, 10) || 1) + 1);
-        refreshNodeLayout(node);
-    });
+function removePathOutput(node) {
+    const w = findWidget(node, "path_count");
+    if (!w) return;
+    const cur = Math.max(1, parseInt(w.value, 10) || 1);
+    if (cur <= 1) return;
+    const idx = findOutputIndex(node, `path_${cur}`);
+    if (idx >= 0 && isSlotLinked(node.outputs[idx])) {
+        console.warn("[FormatPaths] 请先断开 path_%d 的连线再减少输出", cur);
+        return;
+    }
+    w.value = cur - 1;
+    const tw = findWidget(node, `template_${cur}`);
+    if (tw) tw.value = "";
+    refreshNodeLayout(node);
+}
 
-    node.addWidget("button", "- 输出", null, () => {
-        const w = findWidget(node, "path_count");
-        if (!w) return;
-        const cur = Math.max(1, parseInt(w.value, 10) || 1);
-        if (cur <= 1) return;
-        const idx = findOutputIndex(node, `path_${cur}`);
-        if (idx >= 0 && isSlotLinked(node.outputs[idx])) {
-            console.warn("[FormatPaths] 请先断开 path_%d 的连线再减少输出", cur);
-            return;
+function removeWidgetByName(node, name) {
+    const widgets = node.widgets || [];
+    for (let i = widgets.length - 1; i >= 0; i--) {
+        if (widgets[i]?.name !== name) continue;
+        const widget = widgets[i];
+        if (typeof node.removeWidget === "function") {
+            try {
+                node.removeWidget(widget);
+                continue;
+            } catch (_) {
+                /* 退回直接摘掉 */
+            }
         }
-        w.value = cur - 1;
-        const tw = findWidget(node, `template_${cur}`);
-        if (tw) tw.value = "";
-        refreshNodeLayout(node);
+        widgets.splice(i, 1);
+    }
+}
+
+function pinButtonRow(node, widget) {
+    const height = 40;
+    widget.serialize = false;
+    widget.computedHeight = height;
+    widget.elementHeight = height;
+    widget.computeSize = (width) => [
+        Math.max(100, Number(width) || Number(node.size?.[0]) || 200),
+        height,
+    ];
+}
+
+function stylePathButton(btn, muted) {
+    btn.type = "button";
+    btn.className = "fp-btn";
+    btn.style.cssText = [
+        "appearance:none",
+        "-webkit-appearance:none",
+        "flex:1 1 0",
+        "min-width:0",
+        "width:auto",
+        "box-sizing:border-box",
+        "margin:0",
+        "padding:0 10px",
+        "height:38px",
+        "border-radius:8px",
+        `border:1px solid ${muted ? "#333333" : "#3a3a3a"}`,
+        `background:${muted ? "#121212" : "#141414"}`,
+        `color:${muted ? "#b0b0b0" : "#f0f0f0"}`,
+        "font-size:12px",
+        "font-weight:600",
+        "line-height:1",
+        "cursor:pointer",
+        "user-select:none",
+    ].join(";");
+    const bg = muted ? "#121212" : "#141414";
+    const border = muted ? "#333333" : "#3a3a3a";
+    const color = muted ? "#b0b0b0" : "#f0f0f0";
+    btn.onmouseenter = () => {
+        btn.style.background = "#1c1c1c";
+        btn.style.borderColor = "#d0d0d0";
+        btn.style.color = "#ffffff";
+    };
+    btn.onmouseleave = () => {
+        btn.style.background = bg;
+        btn.style.borderColor = border;
+        btn.style.color = color;
+    };
+}
+
+/** Vue 画布会把按钮上的按下当成缩放，捕获阶段拦住再在抬起时触发。 */
+function installPathButtonShield() {
+    if (typeof document === "undefined") return;
+    if (document.documentElement.dataset.fpBtnShield === "1") return;
+    document.documentElement.dataset.fpBtnShield = "1";
+
+    let armed = null;
+    document.addEventListener(
+        "pointerdown",
+        (ev) => {
+            if (ev.button != null && ev.button !== 0) return;
+            const btn = ev.target?.closest?.(".fp-btn");
+            if (!btn) return;
+            armed = { btn, pointerId: ev.pointerId };
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+        },
+        true
+    );
+
+    const endPress = (ev, fire) => {
+        if (!armed || armed.pointerId !== ev.pointerId) return;
+        const btn = armed.btn;
+        armed = null;
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        if (!fire || !btn?.isConnected) return;
+        const under = document.elementFromPoint?.(ev.clientX, ev.clientY);
+        if (under !== btn && !btn.contains?.(under)) return;
+        try {
+            btn.__fpClick?.();
+        } catch (err) {
+            console.warn("[FormatPaths] button click failed", err);
+        }
+    };
+
+    document.addEventListener("pointerup", (ev) => endPress(ev, true), true);
+    document.addEventListener("pointercancel", (ev) => endPress(ev, false), true);
+    document.addEventListener(
+        "click",
+        (ev) => {
+            if (!ev.target?.closest?.(".fp-btn")) return;
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+        },
+        true
+    );
+}
+
+function clearButtonHostChrome(row) {
+    try {
+        const host = row.closest?.(".dom-widget") || row.parentElement;
+        if (!host?.style) return;
+        host.style.background = "transparent";
+        host.style.border = "none";
+        host.style.boxShadow = "none";
+        host.style.padding = "0";
+        host.style.margin = "0";
+    } catch (_) {
+        /* ignore */
+    }
+}
+
+function ensureControlButtons(node) {
+    installPathButtonShield();
+    removeWidgetByName(node, "+ 输出");
+    removeWidgetByName(node, "- 输出");
+
+    const existing = findWidget(node, "fp_path_buttons");
+    const existingRow = existing?.element?.classList?.contains("fp-btn-row")
+        ? existing.element
+        : existing?.element?.querySelector?.(".fp-btn-row");
+    if (existingRow) {
+        const buttons = existingRow.querySelectorAll("button.fp-btn");
+        if (buttons[0]) buttons[0].__fpClick = () => addPathOutput(node);
+        if (buttons[1]) buttons[1].__fpClick = () => removePathOutput(node);
+        pinButtonRow(node, existing);
+        return;
+    }
+    if (existing) removeWidgetByName(node, "fp_path_buttons");
+
+    const row = document.createElement("div");
+    row.className = "fp-btn-row";
+    row.style.cssText = [
+        "display:flex",
+        "flex-direction:row",
+        "align-items:center",
+        "gap:8px",
+        "width:100%",
+        "box-sizing:border-box",
+        "margin:0",
+        "padding:0",
+        "height:40px",
+        "background:transparent",
+    ].join(";");
+
+    const plus = document.createElement("button");
+    plus.textContent = "+ 输出";
+    stylePathButton(plus, false);
+    plus.__fpClick = () => addPathOutput(node);
+
+    const minus = document.createElement("button");
+    minus.textContent = "- 输出";
+    stylePathButton(minus, true);
+    minus.__fpClick = () => removePathOutput(node);
+
+    row.appendChild(plus);
+    row.appendChild(minus);
+
+    if (typeof node.addDOMWidget !== "function") {
+        const plusWidget = node.addWidget("button", "+ 输出", null, () => addPathOutput(node));
+        const minusWidget = node.addWidget("button", "- 输出", null, () => removePathOutput(node));
+        if (plusWidget) plusWidget.serialize = false;
+        if (minusWidget) minusWidget.serialize = false;
+        return;
+    }
+
+    const widget = node.addDOMWidget("fp_path_buttons", "fp_btn_row", row, {
+        serialize: false,
     });
+    widget.name = "fp_path_buttons";
+    widget.label = "";
+    widget.element = widget.element || row;
+    widget.serialize = false;
+    pinButtonRow(node, widget);
+    clearButtonHostChrome(row);
+    setTimeout(() => clearButtonHostChrome(row), 0);
+    setTimeout(() => clearButtonHostChrome(row), 50);
 }
 
 app.registerExtension({
@@ -325,9 +641,10 @@ app.registerExtension({
         };
 
         const onConfigure = nodeType.prototype.onConfigure;
-        nodeType.prototype.onConfigure = function () {
+        nodeType.prototype.onConfigure = function (info) {
             const result = onConfigure?.apply(this, arguments);
             try {
+                rebindOutputLinksByName(this, info);
                 ensureControlButtons(this);
                 scheduleRefresh(this);
             } catch (err) {
